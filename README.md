@@ -1,88 +1,64 @@
-# 原創分發台
+# 原创一键发布
 
-一個只為「本人拍攝、本人剪輯、本人持有發布權」內容設計的本地多平台視頻分發 MVP。
+一个只面向本人拍摄、本人剪辑并拥有完整发布权的视频的多平台分发工具。
 
-它不會下載、去水印或搬運他人的視頻，也不保存平台密碼和 Cookie。抖音、快手、B站只在獲得官方應用權限並完成 OAuth 後調用官方接口；視頻號、小紅書以及任何未配置成功的平台會生成任務包，交由你在官方客戶端發布。
+当前推荐使用 V2 Windows 桌面版。它把日常操作压缩成一个窗口：选择视频、输入标题、从视频关键帧中选择封面，然后一键提交到抖音、快手和 B站。视频号和小红书暂不出现在这一版中，将在后续版本单独优化。
 
-## 已實現
+## V2 Windows 桌面版
 
-- 原始母版上傳及 HTTPS 對象存儲連結導入，最大 4GB。
-- FFprobe 媒體資訊提取、SHA-256 去重和不可變母版追溯。
-- 七項原創與權利確認硬門檻，未完成不能轉碼、審核或發布。
-- FFmpeg 生成 1080×1920 短視頻、B站版本和 1080×1440 封面。
-- 五平台帳號、逐平台文案覆蓋、北京時間排期和發布冪等。
-- 視頻號、小紅書及自動降級平台的 ZIP 任務包和作品連結回填。
-- 抖音官方普通/分片上傳與創建視頻流程。
-- 快手官方初始化、分片上傳、完成上傳和發布流程。
-- B站獲批後端點配置式適配器；沒有專屬接口配置時安全降級為任務包。
-- OAuth state 簽名、AES-256-GCM Token 加密、Token 刷新、角色守衛和審計記錄。
-- BullMQ 重試、任務恢復掃描，以及單平台故障隔離。
+已实现：
 
-## 本地啟動
+- 点击选择或拖入 MP4、MOV、MKV、AVI、WebM 视频。
+- 自动读取时长、分辨率和编码信息，并抽取 6 个候选关键帧。
+- 从关键帧制作 1080×1440 封面，可选白色/黄色标题及居中/靠下排版。
+- 视频不兼容时，使用应用内置 FFmpeg 自动转为 H.264/AAC MP4。
+- 同一页面选择抖音、快手和 B站，查看各平台独立上传进度与结果。
+- 演示模式明确标注“不会上传”，用于无账号配置时验证完整流程。
+- 正式模式只调用获批的官方接口；未配置的平台不能被误选或伪装成功。
+- 平台 Token 和应用密钥由 Electron `safeStorage` 使用 Windows 本机凭据加密保存，不写入仓库。
+- 渲染页面启用上下文隔离和沙箱，不具有 Node.js 或任意文件系统权限。
 
-目前工作機未安裝 Docker 和 FFmpeg。最簡單的方式是先安裝 Docker Desktop，然後：
+### 使用免安装版
 
-```powershell
-Copy-Item .env.example .env
-```
+开发机生成的文件位于 `apps/desktop/release/OriginalPublisher-0.2.0-Windows-x64-portable.zip`。解压后双击 `原创一键发布.exe` 即可运行。
 
-在 `.env` 中把 `CREDENTIAL_ENCRYPTION_KEY` 換成 Base64 編碼的 32 字節隨機密鑰。可以使用任何可信的密鑰生成工具；不要提交 `.env`。
+首次使用建议保持“演示模式”，完成一次视频选择、封面生成和模拟发布。申请并获得平台应用发布权限后，再进入“平台设置”填写官方授权参数并切换到“正式发布”。应用不保存平台密码或 Cookie。
 
-```powershell
-docker compose up --build
-```
+### 本地开发
 
-打開：
-
-- Web 控制台：<http://localhost:3000>
-- API 健康檢查：<http://localhost:4000/api/health>
-- MinIO 控制台：<http://localhost:9001>
-
-首次啟動會建立資料表，並預置五個「我的平台」帳號。前三個是自動模式，但在 OAuth 尚未配置時仍會安全生成任務包。
-
-## 不使用 Docker 的開發方式
-
-需要 Node.js 22、pnpm、PostgreSQL、Redis、MinIO 和 FFmpeg：
+需要 Node.js、pnpm 和 Windows 10/11。FFmpeg 会作为项目依赖下载，不要求系统单独安装。
 
 ```powershell
 pnpm install
-pnpm db:generate
-pnpm db:push
-pnpm db:seed
-pnpm dev
+pnpm desktop:dev
 ```
 
-## 執行模式
+构建桌面应用：
 
-`PLATFORM_EXECUTION_MODE` 有三個明確值：
+```powershell
+pnpm desktop:build
+```
 
-- `manual`：默認。所有平台均生成任務包，最安全。
-- `sandbox`：三個自動平台生成帶 `simulated: true` 的平台審核狀態，僅供測試，不會冒充真實發布。
-- `live`：只有已配置官方應用、有效 OAuth Token 和接口端點的平台才會真實提交；缺失配置會降級為任務包。
+生成 x64 NSIS 安装器：
 
-切換到 `live` 前，必須先在平台控制台取得相應發布權限。抖音需要 `video.create.bind`，快手需要 `user_video_publish`。B站的上傳與稿件發布 URL 必須以獲批應用文檔為準配置 `BILIBILI_UPLOAD_URL` 和 `BILIBILI_PUBLISH_URL`，不能猜測或使用非官方接口。
+```powershell
+pnpm desktop:dist
+```
 
-## 主要操作流程
+更详细的桌面版配置和架构说明见 [`apps/desktop/README.md`](apps/desktop/README.md)。
 
-1. 在「原創素材」上傳無水印母版，填寫拍攝和剪輯資訊。
-2. 逐項確認本人拍攝、本人剪輯、完整發布權以及音樂、肖像、場地和第三方素材權利。
-3. Worker 生成平台成品；在作品詳情下載預覽。
-4. 選擇平台帳號，必要時覆蓋標題、描述和話題，然後審核排期。
-5. 自動平台進入平台審核；人工平台下載任務包，在官方客戶端發布後回填作品連結。
-6. 在「審計記錄」按母版摘要追溯整個發布過程。
+## 正式发布的前置条件
 
-## 服務結構
+- 抖音：获批用户 OAuth、视频上传和 `video.create.bind` 等发布权限。
+- 快手：获批 `user_video_publish`，并完成发起上传、分片上传和发布所需授权。
+- B站：完成开放平台身份及应用审核，再按获批文档配置上传、发布和 Token 刷新接口。
 
-- `apps/web`：Next.js 管理介面。
-- `apps/api`：NestJS API、OAuth、入庫、審核排期與任務操作。
-- `apps/worker`：BullMQ 媒體處理、任務包和平台發布 Worker。
-- `packages/core`：原創權利門檻、狀態約束、平台規則和憑據加密。
-- `packages/database`：Prisma/PostgreSQL 資料模型。
-- `packages/storage`：MinIO/S3 對象存儲封裝。
+如果平台没有批准自动发布权限，本项目不会使用 Cookie、模拟点击、绕过验证码或其他非官方自动化方式。
 
-## 安全與已知邊界
+## 原创与权利边界
 
-- 本地角色 Header 僅供單機試用；部署到多人或公網環境前，關閉 `ALLOW_ROLE_HEADER` 並接入真正的身份系統。
-- 平台接口、字段和審核要求可能變更。每次啟用 `live` 前，應以對應應用後台的最新官方文檔做一次沙盒驗證。
-- 定時時間代表開始向平台提交，不保證作品在該秒公開；最終時間由上傳耗時和平台審核決定。
-- 平台審核中的狀態輪詢/Webhook 接口因權限和應用文檔差異保留在適配層，取得正式應用後應補充該應用可用的精確查詢能力。
+每次发布前必须确认视频由本人拍摄和剪辑，并拥有完整发布权。即使视频主体是本人创作，背景音乐、他人肖像、场地、字体和第三方素材仍需分别确认授权。系统只做格式兼容、关键帧抽取、封面排版和字段适配，不下载、搬运、去水印或二次发布他人作品。
+
+## V1 管理端
+
+原有的 Next.js 管理端、NestJS API、Worker、PostgreSQL、Redis、MinIO 和 Docker Compose 实现仍完整保留在 `apps/web`、`apps/api`、`apps/worker` 与 `packages` 中，便于将来需要多账号团队审核、排期和审计时继续演进。V2 桌面版不依赖这些服务。

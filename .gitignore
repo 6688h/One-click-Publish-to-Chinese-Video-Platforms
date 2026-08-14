@@ -1,7 +1,13 @@
 node_modules/
 .pnpm-store/
+.electron-builder-cache/
 .next/
 dist/
+dist-electron/
+dist-renderer/
+release/
+smoke.png
+.smoke/
 coverage/
 .turbo/
 .env
