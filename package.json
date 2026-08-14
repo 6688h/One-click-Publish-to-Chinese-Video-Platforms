@@ -1,0 +1,18 @@
+{
+  "name": "original-video-distributor",
+  "version": "0.1.0",
+  "private": true,
+  "packageManager": "pnpm@9.15.4",
+  "scripts": {
+    "build": "pnpm --filter @original-video/core build && pnpm --filter @original-video/storage build && pnpm --filter @original-video/database build && pnpm --parallel --filter @original-video/api --filter @original-video/worker --filter @original-video/web build",
+    "dev": "pnpm --parallel --filter @original-video/api --filter @original-video/worker --filter @original-video/web dev",
+    "test": "pnpm --filter @original-video/core test && pnpm --filter @original-video/api test",
+    "db:generate": "pnpm --filter @original-video/database generate",
+    "db:push": "pnpm --filter @original-video/database push",
+    "db:migrate": "pnpm --filter @original-video/database migrate",
+    "db:seed": "pnpm --filter @original-video/database seed"
+  },
+  "devDependencies": {
+    "typescript": "^5.7.3"
+  }
+}

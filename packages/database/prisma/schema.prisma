@@ -1,0 +1,200 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Platform {
+  DOUYIN
+  KUAISHOU
+  BILIBILI
+  WECHAT_CHANNELS
+  XIAOHONGSHU
+}
+
+enum AccountMode {
+  AUTO
+  MANUAL
+}
+
+enum ContentStatus {
+  DRAFT
+  PROCESSING
+  AWAITING_REVIEW
+  SCHEDULED
+  PARTIALLY_PUBLISHED
+  PUBLISHED
+  FAILED
+  CANCELLED
+}
+
+enum VariantKind {
+  SHORT_VERTICAL
+  BILIBILI_STANDARD
+  COVER
+}
+
+enum BatchStatus {
+  SCHEDULED
+  RUNNING
+  PARTIALLY_PUBLISHED
+  PUBLISHED
+  FAILED
+  CANCELLED
+}
+
+enum TargetStatus {
+  SCHEDULED
+  UPLOADING
+  PLATFORM_REVIEW
+  AWAITING_MANUAL
+  PUBLISHED
+  FAILED
+  CANCELLED
+}
+
+model MasterAsset {
+  id               String        @id @default(uuid())
+  sourceFileName   String
+  objectKey        String
+  sha256           String        @unique
+  sizeBytes        BigInt
+  mimeType         String
+  width            Int?
+  height           Int?
+  durationSeconds  Float?
+  videoCodec       String?
+  audioCodec       String?
+  capturedAt       DateTime?
+  captureDevice    String?
+  exportedAt       DateTime?
+  metadata         Json?
+  createdAt        DateTime      @default(now())
+  contents         ContentItem[]
+}
+
+model ContentItem {
+  id                           String              @id @default(uuid())
+  masterAssetId                String
+  masterAsset                  MasterAsset         @relation(fields: [masterAssetId], references: [id], onDelete: Restrict)
+  title                        String
+  description                  String              @default("")
+  topics                       Json
+  editVersion                  String
+  evidenceReference            String?
+  status                       ContentStatus       @default(DRAFT)
+  rightsShotByOwner            Boolean             @default(false)
+  rightsEditedByOwner          Boolean             @default(false)
+  rightsPublishingOwned        Boolean             @default(false)
+  rightsMusicCleared           Boolean             @default(false)
+  rightsPortraitCleared        Boolean             @default(false)
+  rightsLocationCleared        Boolean             @default(false)
+  rightsThirdPartyCleared      Boolean             @default(false)
+  rightsConfirmedAt            DateTime?
+  rightsConfirmedBy            String?
+  rightsStatementVersion       String              @default("2026-08-14")
+  createdAt                    DateTime            @default(now())
+  updatedAt                    DateTime            @updatedAt
+  variants                     AssetVariant[]
+  batches                      DistributionBatch[]
+
+  @@index([status, createdAt])
+  @@index([masterAssetId])
+}
+
+model AssetVariant {
+  id               String       @id @default(uuid())
+  contentId        String
+  content          ContentItem  @relation(fields: [contentId], references: [id], onDelete: Cascade)
+  kind             VariantKind
+  objectKey        String
+  sha256           String
+  sizeBytes        BigInt
+  mimeType         String
+  width            Int?
+  height           Int?
+  durationSeconds  Float?
+  expiresAt        DateTime?
+  createdAt        DateTime     @default(now())
+
+  @@unique([contentId, kind])
+}
+
+model PlatformAccount {
+  id                    String          @id @default(uuid())
+  platform              Platform
+  displayName           String
+  externalAccountId     String?
+  mode                   AccountMode
+  enabled                Boolean         @default(true)
+  encryptedAccessToken  String?
+  encryptedRefreshToken String?
+  tokenExpiresAt        DateTime?
+  scopes                 Json?
+  credentialUpdatedAt   DateTime?
+  createdAt              DateTime        @default(now())
+  updatedAt              DateTime        @updatedAt
+  targets                PublishTarget[]
+
+  @@unique([platform, displayName])
+  @@index([enabled, platform])
+}
+
+model DistributionBatch {
+  id           String          @id @default(uuid())
+  contentId    String
+  content      ContentItem     @relation(fields: [contentId], references: [id], onDelete: Cascade)
+  scheduledAt  DateTime
+  approvedAt   DateTime
+  approvedBy   String
+  status       BatchStatus     @default(SCHEDULED)
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
+  targets      PublishTarget[]
+
+  @@index([scheduledAt, status])
+}
+
+model PublishTarget {
+  id                 String              @id @default(uuid())
+  batchId            String
+  batch              DistributionBatch   @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  accountId          String
+  account            PlatformAccount     @relation(fields: [accountId], references: [id], onDelete: Restrict)
+  platform           Platform
+  idempotencyKey     String              @unique
+  status             TargetStatus        @default(SCHEDULED)
+  metadataOverride   Json?
+  attempts           Int                 @default(0)
+  platformPostId     String?
+  publishedUrl       String?
+  manualPackageKey   String?
+  errorCode          String?
+  errorMessage       String?
+  platformResponse   Json?
+  lastAttemptAt      DateTime?
+  publishedAt        DateTime?
+  createdAt          DateTime            @default(now())
+  updatedAt          DateTime            @updatedAt
+
+  @@unique([batchId, accountId])
+  @@index([status, updatedAt])
+}
+
+model AuditEvent {
+  id          String   @id @default(uuid())
+  entityType  String
+  entityId    String
+  action      String
+  actor       String
+  actorRole   String
+  details     Json?
+  createdAt   DateTime @default(now())
+
+  @@index([entityType, entityId, createdAt])
+  @@index([createdAt])
+}
+

@@ -1,0 +1,26 @@
+{
+  "name": "@original-video/worker",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/main.ts",
+    "build": "tsc -p tsconfig.json",
+    "start": "node dist/main.js"
+  },
+  "dependencies": {
+    "@original-video/core": "workspace:*",
+    "@original-video/database": "workspace:*",
+    "@original-video/storage": "workspace:*",
+    "archiver": "^7.0.1",
+    "bullmq": "^5.34.4",
+    "ioredis": "^5.4.2"
+  },
+  "devDependencies": {
+    "@types/archiver": "^6.0.3",
+    "@types/node": "^22.10.5",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.3"
+  }
+}
+
